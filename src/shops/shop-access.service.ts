@@ -29,6 +29,16 @@ export function permissionsOf(role: UserRole): readonly ShopPermission[] {
     : SHOP_ROLE_PERMISSIONS[role];
 }
 
+// Matches no row: for a role that needs a branch but has none.
+const NO_BRANCH = '00000000-0000-0000-0000-000000000000';
+
+// The only branch this caller may see, or undefined for every branch of the
+// shop (owners and platform admins).
+export function branchLimit(access: ShopAccess): string | undefined {
+  if (access.isPlatformAdmin || access.role === 'shop_owner') return undefined;
+  return access.member?.branchId ?? NO_BRANCH;
+}
+
 @Injectable()
 export class ShopAccessService {
   constructor(

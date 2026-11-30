@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { Repository } from 'typeorm';
 import { ShopBranch } from './entities/shop-branch.entity.js';
-import type { ShopAccess } from './shop-access.service.js';
+import { branchLimit, type ShopAccess } from './shop-access.service.js';
 
 // The branch a request acts in, plus who is acting.
 export interface BranchScope {
@@ -30,8 +30,8 @@ export class BranchScopeService {
       shopId: access.shop.id,
       slug: branchSlug,
     });
-    const allBranches = access.isPlatformAdmin || access.role === 'shop_owner';
-    if (!branch || (!allBranches && branch.id !== access.member?.branchId)) {
+    const onlyBranchId = branchLimit(access);
+    if (!branch || (onlyBranchId !== undefined && branch.id !== onlyBranchId)) {
       throw new NotFoundException('ไม่พบสาขานี้');
     }
     return { shopId: access.shop.id, branchId: branch.id, actorUserId };

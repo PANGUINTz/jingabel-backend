@@ -21,6 +21,14 @@ export class Env {
   @Max(65535)
   PORT: number = 4000;
 
+  // How many reverse proxies (load balancers) sit in front of the API; the
+  // client's address is read from X-Forwarded-For that many hops back. Too
+  // high lets clients forge their address and dodge the rate limits.
+  @IsInt()
+  @Min(0)
+  @Max(5)
+  TRUST_PROXY_HOPS: number = 0;
+
   @IsString()
   CORS_ORIGIN: string = 'http://localhost:3000';
 

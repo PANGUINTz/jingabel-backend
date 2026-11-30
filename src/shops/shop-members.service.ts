@@ -33,7 +33,7 @@ import {
   isShopRole,
   type ShopRole,
 } from './permissions.js';
-import type { ShopAccess } from './shop-access.service.js';
+import { branchLimit, type ShopAccess } from './shop-access.service.js';
 import { toRoleSummary } from './shops.service.js';
 
 const MEMBER_NOT_FOUND = 'ไม่พบผู้ใช้งานในร้านนี้';
@@ -212,7 +212,7 @@ export class ShopMembersService {
   }
 
   async list(
-    shopId: string,
+    access: ShopAccess,
     query: ShopMembersQueryDto,
   ): Promise<ShopMembersPageResponse> {
     const { page, limit, search, role, status, branch } = query;
@@ -221,7 +221,11 @@ export class ShopMembersService {
       .createQueryBuilder('m')
       .innerJoinAndSelect('m.user', 'u')
       .innerJoinAndSelect('m.branch', 'b')
-      .where('m.shopId = :shopId', { shopId });
+      .where('m.shopId = :shopId', { shopId: access.shop.id });
+    const onlyBranchId = branchLimit(access);
+    if (onlyBranchId !== undefined) {
+      qb.andWhere('m.branchId = :onlyBranchId', { onlyBranchId });
+    }
     if (search) {
       qb.andWhere('(u.fullName ILIKE :search OR u.email ILIKE :search)', {
         search: `%${escapeLike(search)}%`,
@@ -369,8 +373,14 @@ export class ShopMembersService {
     access: ShopAccess,
     userSlug: string,
   ): Promise<ShopMember> {
+    // Someone at another branch gets the same answer as someone unknown.
+    const onlyBranchId = branchLimit(access);
     const member = await manager.getRepository(ShopMember).findOne({
-      where: { shopId: access.shop.id, user: { slug: userSlug } },
+      where: {
+        shopId: access.shop.id,
+        user: { slug: userSlug },
+        ...(onlyBranchId !== undefined && { branchId: onlyBranchId }),
+      },
       relations: { user: true, branch: true },
     });
     if (!member) throw new NotFoundException(MEMBER_NOT_FOUND);

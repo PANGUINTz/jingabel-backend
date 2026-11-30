@@ -85,7 +85,7 @@ export class ShopsController {
     @CurrentShop() access: ShopAccess,
     @Query() query: ShopMembersQueryDto,
   ): Promise<ShopMembersPageResponse> {
-    return this.members.list(access.shop.id, query);
+    return this.members.list(access, query);
   }
 
   @ApiOperation({
@@ -216,7 +216,7 @@ export class ShopsController {
   listBranches(
     @CurrentShop() access: ShopAccess,
   ): Promise<ShopBranchResponse[]> {
-    return this.branches.list(access.shop.id);
+    return this.branches.list(access);
   }
 
   @ApiOperation({ summary: 'เพิ่มสาขาใหม่' })

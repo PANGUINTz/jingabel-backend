@@ -13,7 +13,7 @@ import {
   SHOP_BRANCH_SLUG_LENGTH,
   ShopBranch,
 } from './entities/shop-branch.entity.js';
-import type { ShopAccess } from './shop-access.service.js';
+import { branchLimit, type ShopAccess } from './shop-access.service.js';
 
 const BRANCH_NOT_FOUND = 'ไม่พบสาขานี้';
 const BRANCH_NAME_TAKEN = 'มีสาขาชื่อนี้ในร้านแล้ว';
@@ -84,10 +84,15 @@ export class ShopBranchesService {
     });
   }
 
-  async list(shopId: string): Promise<ShopBranchResponse[]> {
-    const branches = await this.dataSource
-      .getRepository(ShopBranch)
-      .find({ where: { shopId }, order: { createdAt: 'ASC' } });
+  async list(access: ShopAccess): Promise<ShopBranchResponse[]> {
+    const onlyBranchId = branchLimit(access);
+    const branches = await this.dataSource.getRepository(ShopBranch).find({
+      where: {
+        shopId: access.shop.id,
+        ...(onlyBranchId !== undefined && { id: onlyBranchId }),
+      },
+      order: { createdAt: 'ASC' },
+    });
     return branches.map(toBranchResponse);
   }
 

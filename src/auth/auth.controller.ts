@@ -522,8 +522,7 @@ export class AuthController {
   }
 }
 
-// req.ip is the proxy's address when the API sits behind one, unless Express's
-// "trust proxy" is set — do that when deploying behind a load balancer.
+// req.ip is the client's address as long as TRUST_PROXY_HOPS matches the deployment.
 function sessionClient(req: Request): SessionClient {
   return { userAgent: req.get('user-agent'), ipAddress: req.ip };
 }

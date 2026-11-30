@@ -20,7 +20,8 @@ async function createApp(env: Record<string, unknown>) {
   setupApp(app);
   spy.mockRestore();
   app.use('/probe-ip', (req: any, res: any) => res.json({ ip: req.ip }));
-  await app.listen(0);
+  // The exact address supertest calls, so no other listener can answer.
+  await app.listen(0, '127.0.0.1');
   return app;
 }
 
@@ -54,6 +55,8 @@ describe('HTTP hardening (e2e)', () => {
   it('sends HSTS in production only', async () => {
     const app = await createApp({ NODE_ENV: 'production' });
     const res = await request(app.getHttpServer()).get('/v1/api/auth/me');
+    expect(res.status).toBe(401);
+    expect(res.headers['content-security-policy']).toBeDefined();
     expect(res.headers['strict-transport-security']).toBe('max-age=31536000');
     await app.close();
   });
@@ -172,6 +175,32 @@ describe('Members are limited to the branch (e2e)', () => {
       const all = await f.call(who, 'get', url).expect(200);
       expect(all.body).toHaveLength(2);
     }
+  });
+
+  it('leaves inviting to owners and managers', async () => {
+    const invite = (who: string, email: string, role = 'employee') =>
+      f.call(who, 'post', members, {
+        email: `${email}@shop.com`,
+        fullName: 'คน ใหม่',
+        role,
+        branchSlug: f.base.split('/').at(-1),
+      });
+    await invite('admin', 'limit-by-admin').expect(403);
+    await invite('employee', 'limit-by-employee').expect(403);
+    await invite('manager', 'limit-by-manager').expect(201);
+    await invite('owner', 'limit-by-owner', 'branch_manager').expect(201);
+    await invite('manager', 'limit-peer', 'branch_manager').expect(403);
+    await invite('owner', 'limit-co-owner', 'shop_owner').expect(403);
+    await f
+      .call('admin', 'post', `${members}/${slugs.farPending}/invitation`)
+      .expect(403);
+    const rows = await f.db.query(
+      `SELECT email FROM users WHERE email LIKE 'limit-by-%' ORDER BY email`,
+    );
+    expect(rows.map((r: { email: string }) => r.email)).toEqual([
+      'limit-by-manager@shop.com',
+      'limit-by-owner@shop.com',
+    ]);
   });
 
   it('leaves owners and admins shop-wide', async () => {

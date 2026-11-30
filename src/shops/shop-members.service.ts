@@ -77,10 +77,7 @@ export class ShopMembersService {
     actorUserId: string,
     dto: InviteMemberDto,
   ): Promise<ShopMemberResponse> {
-    if (
-      !access.isPlatformAdmin &&
-      SHOP_ROLE_RANK[dto.role] >= actorRank(access)
-    ) {
+    if (SHOP_ROLE_RANK[dto.role] >= actorRank(access)) {
       throw new ForbiddenException(
         'เชิญได้เฉพาะบทบาทที่อยู่ในระดับต่ำกว่าตัวเอง',
       );
@@ -97,7 +94,6 @@ export class ShopMembersService {
         if (!branch) throw new NotFoundException('ไม่พบสาขานี้');
         // Branch Managers work within their own branch only.
         if (
-          !access.isPlatformAdmin &&
           access.role === 'branch_manager' &&
           branch.id !== access.member?.branchId
         ) {

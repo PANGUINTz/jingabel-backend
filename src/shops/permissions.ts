@@ -88,11 +88,11 @@ export const SHOP_ROLE_PERMISSIONS: Record<
 };
 
 // What a platform admin may do inside any shop without being a member:
-// manage people, but shop data (customers/orders/products) stays read-only.
+// manage existing people (inviting is up to the shop's owner and managers),
+// but shop data (customers/orders/products) stays read-only.
 export const PLATFORM_ADMIN_SHOP_PERMISSIONS: readonly ShopPermission[] = [
   'branches.view',
   'users.view',
-  'users.invite',
   'users.change_role',
   'users.remove',
   'users.suspend',

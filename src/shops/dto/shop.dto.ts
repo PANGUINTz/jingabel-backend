@@ -227,7 +227,7 @@ export class InviteMemberDto {
 
   @ApiProperty({
     enum: SHOP_ROLES,
-    description: 'ต้องต่ำกว่าบทบาทของผู้เชิญ (platform admin ยกเว้น)',
+    description: 'ต้องต่ำกว่าบทบาทของผู้เชิญ',
   })
   @IsIn(SHOP_ROLES)
   role: ShopRole;

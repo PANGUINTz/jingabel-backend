@@ -73,6 +73,7 @@ describe('Swagger (e2e)', () => {
       '/v1/api/shops/{shopSlug}/members/{userSlug}/invitation',
       '/v1/api/shops/{shopSlug}/members/{userSlug}/status',
       '/v1/api/users',
+      '/v1/api/users/shops',
       '/v1/api/users/{slug}',
     ]);
     expect(res.body.components.schemas).toHaveProperty('AuthResponse');

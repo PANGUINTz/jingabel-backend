@@ -32,7 +32,10 @@ import { ApiErrorResponse } from '../common/swagger/api-error.response.js';
 import type { PublicUser } from './user.entity.js';
 import { UsersService } from './users.service.js';
 import {
+  AdminShopsPageResponse,
+  AdminUsersPageResponse,
   PaginationDto,
+  ShopOptionsQueryDto,
   UpdateUserDto,
   UserResponse,
 } from './dto/user.response.js';
@@ -56,10 +59,19 @@ export class UserController {
   constructor(private readonly users: UsersService) {}
 
   @ApiOperation({ summary: 'รายชื่อผู้ใช้ทั้งระบบ (แบ่งหน้า)' })
-  @ApiOkResponse({ description: '{ data: UserResponse[], meta }' })
+  @ApiOkResponse({ type: AdminUsersPageResponse })
   @Get()
-  list(@Query() query: PaginationDto) {
+  list(@Query() query: PaginationDto): Promise<AdminUsersPageResponse> {
     return this.users.usersList(query);
+  }
+
+  @ApiOperation({ summary: 'ร้านทั้งระบบ สำหรับตัวกรอง (แบ่งหน้า)' })
+  @ApiOkResponse({ type: AdminShopsPageResponse })
+  @Get('shops')
+  listShops(
+    @Query() query: ShopOptionsQueryDto,
+  ): Promise<AdminShopsPageResponse> {
+    return this.users.shopOptions(query);
   }
 
   @ApiOperation({

@@ -98,6 +98,99 @@ describe('Admin user management (e2e)', () => {
       .expect(400);
   });
 
+  it('lists each user with their shops and branches, filtered by shop', async () => {
+    const a = await register('filter-a@shop.com');
+    const b = await register('filter-b@shop.com');
+    const get = (query: object) =>
+      http().get(`${API}/users`).set('Cookie', adminCookie).query(query);
+    const shopOf = async (email: string) => {
+      const res = await get({ page: 1, limit: 10, search: email }).expect(200);
+      return res.body.data[0].memberships[0];
+    };
+    const shopA = await shopOf('filter-a@shop.com');
+    expect(shopA).toEqual({
+      shop: {
+        slug: expect.stringMatching(/^[A-Za-z0-9]{10}$/),
+        name: 'ร้าน filter-a@shop.com',
+      },
+      branch: {
+        slug: expect.stringMatching(/^[A-Za-z0-9]{10}$/),
+        name: 'สาขาหลัก',
+      },
+    });
+
+    // B also joins A's shop, at a second branch.
+    await db.query(
+      `WITH br AS (
+         INSERT INTO shop_branches (slug, shop_id, name)
+         SELECT 'SecondBr01', id, 'สาขาสอง' FROM shops WHERE slug = $1
+         RETURNING id, shop_id)
+       INSERT INTO shop_members (shop_id, user_id, branch_id)
+       SELECT br.shop_id, u.id, br.id FROM br, users u WHERE u.slug = $2`,
+      [shopA.shop.slug, b.slug],
+    );
+    const inA = await get({
+      page: 1,
+      limit: 10,
+      shop: shopA.shop.slug,
+    }).expect(200);
+    expect(inA.body.meta.total).toBe(2);
+    expect(inA.body.data.map((u: { slug: string }) => u.slug).sort()).toEqual(
+      [a.slug, b.slug].sort(),
+    );
+    const rowB = inA.body.data.find((u: { slug: string }) => u.slug === b.slug);
+    expect(
+      rowB.memberships.map(
+        (m: { shop: { name: string }; branch: { name: string } }) => [
+          m.shop.name,
+          m.branch.name,
+        ],
+      ),
+    ).toEqual([
+      ['ร้าน filter-b@shop.com', 'สาขาหลัก'],
+      ['ร้าน filter-a@shop.com', 'สาขาสอง'],
+    ]);
+    expect(rowB).not.toHaveProperty('id');
+    expect(rowB).not.toHaveProperty('passwordHash');
+
+    const combined = await get({
+      page: 1,
+      limit: 10,
+      shop: shopA.shop.slug,
+      search: 'filter-b',
+      role: 'shop_owner',
+      status: 'active',
+    }).expect(200);
+    expect(combined.body.meta.total).toBe(1);
+    const paged = await get({
+      page: 2,
+      limit: 1,
+      shop: shopA.shop.slug,
+    }).expect(200);
+    expect(paged.body.data).toHaveLength(1);
+    expect(paged.body.meta.totalPages).toBe(2);
+    const none = await get({ page: 1, limit: 10, shop: 'nope' }).expect(200);
+    expect(none.body.data).toEqual([]);
+    await get({ page: 1, limit: 10, shop: ['a', 'b'] }).expect(400);
+    await get({ page: 1, limit: 10, shop: 'x'.repeat(11) }).expect(400);
+  });
+
+  it('offers shops to filter by, to admins only', async () => {
+    const owner = await register('options@shop.com');
+    const get = (query: object, cookie = adminCookie) =>
+      http().get(`${API}/users/shops`).set('Cookie', cookie).query(query);
+    await get({}, owner.cookie).expect(403);
+    await http().get(`${API}/users/shops`).expect(401);
+    const res = await get({ search: 'OPTIONS@' }).expect(200);
+    expect(res.body.data).toEqual([
+      { slug: expect.any(String), name: 'ร้าน options@shop.com' },
+    ]);
+    expect((await get({ search: '%' })).body.meta.total).toBe(0);
+    const page = await get({ limit: 1, page: 2 }).expect(200);
+    expect(page.body.data).toHaveLength(1);
+    await get({ limit: 500 }).expect(400);
+  });
+
   it('updates a user, audits it, and signs out a suspended user', async () => {
     const victim = await register('suspend-me@shop.com');
     const res = await http()

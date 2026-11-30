@@ -83,6 +83,47 @@ export class ProfileResponse extends UserResponse {
   branches: ProfileBranchSummary[];
 }
 
+// A shop the user is a member of, and the branch they work at there.
+export class UserMembershipSummary {
+  @ApiProperty({ type: ProfileShopSummary })
+  shop: ProfileShopSummary;
+
+  @ApiProperty({ type: ProfileBranchSummary })
+  branch: ProfileBranchSummary;
+}
+
+export class AdminUserResponse extends UserResponse {
+  @ApiProperty({
+    type: UserMembershipSummary,
+    isArray: true,
+    description: 'เรียงตามวันที่เข้าร่วม — ว่างเมื่อไม่ได้อยู่ร้านใด',
+  })
+  memberships: UserMembershipSummary[];
+}
+
+export class UsersPageMeta {
+  @ApiProperty() total: number;
+  @ApiProperty() page: number;
+  @ApiProperty() limit: number;
+  @ApiProperty() totalPages: number;
+}
+
+export class AdminUsersPageResponse {
+  @ApiProperty({ type: AdminUserResponse, isArray: true })
+  data: AdminUserResponse[];
+
+  @ApiProperty({ type: UsersPageMeta })
+  meta: UsersPageMeta;
+}
+
+export class AdminShopsPageResponse {
+  @ApiProperty({ type: ProfileShopSummary, isArray: true })
+  data: ProfileShopSummary[];
+
+  @ApiProperty({ type: UsersPageMeta })
+  meta: UsersPageMeta;
+}
+
 // pending = invited, hasn't accepted the emailed link (set a password) yet.
 export const USER_STATUSES = ['active', 'pending', 'suspended'] as const;
 export type UserStatus = (typeof USER_STATUSES)[number];
@@ -128,9 +169,14 @@ export class PaginationDto {
   @IsString()
   search: string;
 
-  @ApiProperty({ example: '1' })
+  @ApiPropertyOptional({
+    example: 'Xy7kP2qL0a',
+    description: 'slug ของร้าน — เฉพาะผู้ใช้ที่เป็นสมาชิกร้านนี้',
+  })
   @IsOptional()
-  shop: string;
+  @IsString()
+  @MaxLength(10)
+  shop?: string;
 
   @ApiProperty({ example: '1' })
   @IsOptional()
@@ -145,4 +191,28 @@ export class PaginationDto {
   @IsOptional()
   @IsIn(USER_STATUSES)
   status: string;
+}
+
+export class ShopOptionsQueryDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(1_000_000)
+  page: number = 1;
+
+  @ApiPropertyOptional({ default: 20, minimum: 1, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit: number = 20;
+
+  @ApiPropertyOptional({ description: 'ชื่อร้าน' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

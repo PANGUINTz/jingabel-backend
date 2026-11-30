@@ -8,6 +8,8 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
+  ILike,
+  In,
   QueryFailedError,
   type EntityManager,
   Repository,
@@ -16,6 +18,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { escapeLike } from '../common/utils/escape-like.js';
 import { generateString } from '../common/utils/generate-string.js';
 import { ShopMember } from '../shops/entities/shop-member.entity.js';
+import { Shop } from '../shops/entities/shop.entity.js';
 import { assertNotLastOwner, shopIdsOf } from '../shops/last-owner.js';
 import { UserSessionsService } from '../user_sessions/user_sessions.service.js';
 import {
@@ -24,7 +27,13 @@ import {
   toPublicUser,
   type PublicUser,
 } from './user.entity.js';
-import { PaginationDto, UpdateUserDto } from './dto/user.response.js';
+import {
+  PaginationDto,
+  UpdateUserDto,
+  type AdminShopsPageResponse,
+  type AdminUsersPageResponse,
+  type ShopOptionsQueryDto,
+} from './dto/user.response.js';
 
 const USER_NOT_FOUND = 'ไม่พบผู้ใช้นี้';
 
@@ -201,11 +210,12 @@ export class UsersService {
     await this.sessions.revokeAll(slug);
   }
 
-  async usersList(opt: PaginationDto) {
-    const { page, limit, search, status, role } = opt;
+  async usersList(opt: PaginationDto): Promise<AdminUsersPageResponse> {
+    const { page, limit, search, status, role, shop } = opt;
 
     const qb = this.users.createQueryBuilder('user');
     qb.select([
+      'user.id',
       'user.email',
       'user.fullName',
       'user.role',
@@ -226,11 +236,40 @@ export class UsersService {
       qb.andWhere('(user.role = :role)', { role: role });
     }
 
+    if (shop) {
+      // EXISTS rather than a join: it can't duplicate rows or skew paging.
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM shop_members sm JOIN shops s ON s.id = sm.shop_id
+                 WHERE sm.user_id = "user"."id" AND s.slug = :shop)`,
+        { shop },
+      );
+    }
+
     qb.orderBy('user.createdAt', 'DESC')
+      .addOrderBy('user.id', 'ASC')
       .skip((page - 1) * limit)
       .take(limit);
 
-    const [data, total] = await qb.getManyAndCount();
+    const [users, total] = await qb.getManyAndCount();
+    const members = await this.dataSource.getRepository(ShopMember).find({
+      where: { userId: In(users.map((user) => user.id)) },
+      relations: { shop: true, branch: true },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+    const data = users.map((user) => ({
+      slug: user.slug,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      status: user.status,
+      createdAt: user.createdAt,
+      memberships: members
+        .filter((member) => member.userId === user.id)
+        .map(({ shop, branch }) => ({
+          shop: { slug: shop!.slug, name: shop!.name },
+          branch: { slug: branch!.slug, name: branch!.name },
+        })),
+    }));
     const totalPages = Math.ceil(total / limit);
 
     return {
@@ -243,6 +282,30 @@ export class UsersService {
       },
     };
   }
+
+  // Shops to pick from in the admin's filter, by name.
+  async shopOptions(
+    query: ShopOptionsQueryDto,
+  ): Promise<AdminShopsPageResponse> {
+    const { page, limit } = query;
+    const search = query.search?.trim();
+    const [shops, total] = await this.dataSource
+      .getRepository(Shop)
+      .findAndCount({
+        where: search ? { name: ILike(escapedContains(search)) } : {},
+        order: { name: 'ASC', id: 'ASC' },
+        skip: (page - 1) * limit,
+        take: limit,
+      });
+    return {
+      data: shops.map(({ slug, name }) => ({ slug, name })),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
+  }
+}
+
+function escapedContains(value: string): string {
+  return `%${escapeLike(value)}%`;
 }
 
 function isSlugCollision(error: unknown): boolean {

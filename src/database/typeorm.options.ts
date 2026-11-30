@@ -7,6 +7,14 @@ import { ShopBranch } from '../shops/entities/shop-branch.entity.js';
 import { AuditLog } from '../audit/audit-log.entity.js';
 import { UserInvitation } from '../invitations/user-invitation.entity.js';
 import { PasswordReset } from '../auth/password-reset/password-reset.entity.js';
+import { ProductCategory } from '../products/entities/product-category.entity.js';
+import { Product } from '../products/entities/product.entity.js';
+import { ProductVariant } from '../products/entities/product-variant.entity.js';
+import { ProductStockMovement } from '../products/entities/product-stock-movement.entity.js';
+import { Customer } from '../customers/entities/customer.entity.js';
+import { Order } from '../orders/entities/order.entity.js';
+import { OrderItem } from '../orders/entities/order-item.entity.js';
+import { OrderPayment } from '../orders/entities/order-payment.entity.js';
 
 interface DatabaseEnv {
   DATABASE_URL: string;
@@ -36,6 +44,14 @@ export function buildTypeOrmOptions(env: DatabaseEnv): DataSourceOptions {
       AuditLog,
       UserInvitation,
       PasswordReset,
+      ProductCategory,
+      Product,
+      ProductVariant,
+      ProductStockMovement,
+      Customer,
+      Order,
+      OrderItem,
+      OrderPayment,
     ],
     // Creates/alters tables to match the entities on startup. It can drop
     // columns (and their data) that an entity no longer has — check entity

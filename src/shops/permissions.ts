@@ -15,10 +15,12 @@ export const SHOP_PERMISSIONS = [
   'customers.manage',
   'orders.view',
   'orders.manage',
+  'orders.cancel',
   'products.view',
   'products.manage',
   'reports.branch',
   'reports.shop',
+  'reports.export',
 ] as const;
 
 export type ShopPermission = (typeof SHOP_PERMISSIONS)[number];
@@ -69,9 +71,11 @@ export const SHOP_ROLE_PERMISSIONS: Record<
     'customers.manage',
     'orders.view',
     'orders.manage',
+    'orders.cancel',
     'products.view',
     'products.manage',
     'reports.branch',
+    'reports.export',
   ],
   employee: [
     'customers.view',

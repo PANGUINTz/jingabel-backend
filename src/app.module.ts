@@ -9,6 +9,10 @@ import { buildTypeOrmOptions } from './database/typeorm.options.js';
 import { UsersModule } from './users/users.module.js';
 import { UserSessionsModule } from './user_sessions/user_sessions.module.js';
 import { ShopsModule } from './shops/shops.module.js';
+import { ProductsModule } from './products/products.module.js';
+import { CustomersModule } from './customers/customers.module.js';
+import { OrdersModule } from './orders/orders.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
   imports: [
@@ -26,6 +30,10 @@ import { ShopsModule } from './shops/shops.module.js';
     AuthModule,
     UserSessionsModule,
     ShopsModule,
+    ProductsModule,
+    CustomersModule,
+    OrdersModule,
+    ReportsModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

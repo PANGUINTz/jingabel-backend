@@ -9,6 +9,7 @@ import { ShopBranch } from './entities/shop-branch.entity.js';
 import { ShopMember } from './entities/shop-member.entity.js';
 import { Shop } from './entities/shop.entity.js';
 import { ShopPermissionsGuard } from './guards/shop-permissions.guard.js';
+import { BranchScopeService } from './branch-scope.service.js';
 import { ShopAccessService } from './shop-access.service.js';
 import { ShopBranchesService } from './shop-branches.service.js';
 import { ShopMembersService } from './shop-members.service.js';
@@ -30,9 +31,15 @@ import { ShopsService } from './shops.service.js';
     ShopMembersService,
     ShopBranchesService,
     ShopPermissionsGuard,
+    BranchScopeService,
   ],
   // Other modules' controllers use @RequireShopPermissions(), which needs the
   // guard and ShopAccessService — import ShopsModule there.
-  exports: [ShopsService, ShopAccessService, ShopPermissionsGuard],
+  exports: [
+    ShopsService,
+    ShopAccessService,
+    ShopPermissionsGuard,
+    BranchScopeService,
+  ],
 })
 export class ShopsModule {}

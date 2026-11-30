@@ -12,8 +12,8 @@ export interface AccessTokenPayload {
 
 export interface RefreshTokenPayload {
   sub: string;
-  // Session id — one per login; logging out deletes it, which invalidates the
-  // refresh token even before it expires.
+  // Random per login, so every refresh token is unique. The session itself is
+  // the user_sessions row holding the token's hash; revoking it ends the session.
   sid: string;
 }
 

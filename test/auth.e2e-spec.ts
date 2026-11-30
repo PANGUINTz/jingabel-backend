@@ -1,8 +1,10 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module.js';
 import { setupApp } from './../src/app.setup.js';
+import { UserSessionsService } from './../src/user_sessions/user_sessions.service.js';
 
 const credentials = { email: 'owner@shop.com', password: 'passw0rd123' };
 
@@ -18,6 +20,8 @@ function cookie(res: request.Response, name: string): string {
 
 describe('Auth (e2e)', () => {
   let app: INestApplication;
+  // A "remember me" session shared by tests, to stay under the 10/min login limit.
+  let rememberedCookie: string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -188,6 +192,7 @@ describe('Auth (e2e)', () => {
     expect(accessCookie(session)).not.toContain('Max-Age');
     expect(refreshCookie(remembered)).toContain('Max-Age=604800');
     expect(accessCookie(remembered)).toContain('Max-Age=604800');
+    rememberedCookie = cookie(remembered, 'refresh_token');
   });
 
   it('logs out by revoking the refresh token and clearing cookies', async () => {
@@ -207,6 +212,43 @@ describe('Auth (e2e)', () => {
       .post('/v1/api/auth/refresh')
       .set('Cookie', refresh)
       .expect(401);
+  });
+
+  it('refreshes after an API restart and remembers "remember me"', async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(DataSource)
+      .useValue(app.get(DataSource)) // same database; a new one would drop the schema
+      .compile();
+    const restarted = module.createNestApplication();
+    setupApp(restarted);
+    await restarted.init();
+
+    const res = await request(restarted.getHttpServer())
+      .post('/v1/api/auth/refresh')
+      .set('Cookie', rememberedCookie)
+      .expect(200);
+    expect(res.body.expiresIn).toBe(900);
+    expect(
+      cookiesOf(res).find((c) => c.startsWith('access_token=')),
+    ).toContain('Max-Age=');
+    // Not closed here: that would close the shared DataSource.
+  });
+
+  it('clears the cookies on a 401 but not on a server error', async () => {
+    const refresh = (value: string) =>
+      request(app.getHttpServer())
+        .post('/v1/api/auth/refresh')
+        .set('Cookie', value);
+
+    const spy = vi
+      .spyOn(app.get(UserSessionsService), 'findActiveByToken')
+      .mockRejectedValueOnce(new Error('db down'));
+    expect(cookiesOf(await refresh(rememberedCookie).expect(500))).toEqual([]);
+    spy.mockRestore();
+    await refresh(rememberedCookie).expect(200);
+
+    const rejected = await refresh('refresh_token=bad').expect(401);
+    expect(cookiesOf(rejected).join()).toContain('refresh_token=;');
   });
 
   // Shares one user's sessions across tests to stay under the 10/min login limit.

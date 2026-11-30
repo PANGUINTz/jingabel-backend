@@ -11,6 +11,7 @@ import {
   Post,
   Req,
   Res,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -297,17 +298,17 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponse> {
     try {
-      console.log(readRefreshToken(req));
       const result = await this.auth.refresh(readRefreshToken(req));
       this.setAccessCookie(
         res,
         result.accessToken,
         result.remember ? result.sessionExpiresAt - Date.now() : undefined,
       );
-      return { user: result.user };
+      return { user: result.user, expiresIn: result.expiresIn };
     } catch (error) {
-      console.log(error);
-      this.clearCookies(res);
+      // Only a 401 means the session is over. Anything else (e.g. the database is
+      // briefly down) must keep the cookies so the client can try again.
+      if (error instanceof UnauthorizedException) this.clearCookies(res);
       throw error;
     }
   }
@@ -476,7 +477,7 @@ export class AuthController {
       path: REFRESH_COOKIE_PATH,
       ...(maxAge !== undefined && { maxAge }),
     });
-    return { user: result.user };
+    return { user: result.user, expiresIn: result.expiresIn };
   }
 
   // Both cookies live as long as the session: without "remember me" (maxAge

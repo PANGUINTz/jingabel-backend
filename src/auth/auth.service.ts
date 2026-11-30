@@ -35,7 +35,6 @@ import type {
 } from './auth.types.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { RefreshSessionStore } from './refresh-session.store.js';
 import {
   ACCOUNT_SUSPENDED_MESSAGE,
   PasswordResetService,
@@ -61,12 +60,16 @@ function isUniqueViolation(error: unknown): boolean {
 export interface AuthResult {
   user: PublicUser;
   tokens: TokenPair;
+  // Access token lifetime in seconds.
+  expiresIn: number;
   remember: boolean;
 }
 
 export interface RefreshResult {
   user: PublicUser;
   accessToken: string;
+  // Access token lifetime in seconds.
+  expiresIn: number;
   remember: boolean;
   // When the session (and its refresh token) ends, in ms since the epoch.
   sessionExpiresAt: number;
@@ -81,7 +84,6 @@ export class AuthService {
   constructor(
     private readonly users: UsersService,
     private readonly userSessionService: UserSessionsService,
-    private readonly sessions: RefreshSessionStore,
     private readonly jwt: JwtService,
     private readonly config: ConfigService<Env, true>,
     private readonly shops: ShopsService,
@@ -180,31 +182,20 @@ export class AuthService {
   }
 
   // Issues a new access token only. The refresh token is not rotated: it stays
-  // valid until it expires or its session is deleted by logout.
+  // valid until it expires or its user_sessions row is revoked.
   async refresh(refreshToken: string | undefined): Promise<RefreshResult> {
     if (!refreshToken) throw new UnauthorizedException();
     const payload = await this.verifyRefreshToken(refreshToken);
-    const session = await this.sessions.get(payload.sid);
-    if (!session || session.userId !== payload.sub) {
-      console.log('ไม่มีเซสซั่น');
-      throw new UnauthorizedException();
-    }
-
     // Revoked by logout or "sign out other devices", or past its expiry.
     const userSession =
       await this.userSessionService.findActiveByToken(refreshToken);
-    if (!userSession) {
-      console.log('ไม่มี refresh token');
-      await this.sessions.delete(payload.sid);
-      throw new UnauthorizedException();
-    }
+    if (!userSession) throw new UnauthorizedException();
     await this.userSessionService.touch(userSession.id);
 
-    const user = await this.users.findById(session.userId);
+    const user = await this.users.findById(payload.sub);
     // Suspended since signing in: end the session here, so access lasts at
     // most until the current access token expires.
     if (!user || user.status === 'suspended') {
-      await this.sessions.delete(payload.sid);
       await this.userSessionService.revoke(refreshToken);
       throw new UnauthorizedException(
         user ? ACCOUNT_SUSPENDED_MESSAGE : undefined,
@@ -214,8 +205,9 @@ export class AuthService {
     return {
       user: toPublicUser(user),
       accessToken: await this.signAccessToken(user),
-      remember: session.remember,
-      sessionExpiresAt: session.expiresAt,
+      expiresIn: this.accessTtl(),
+      remember: userSession.remember,
+      sessionExpiresAt: userSession.expiredAt.getTime(),
     };
   }
 
@@ -225,7 +217,6 @@ export class AuthService {
     );
     if (payload && refreshToken) {
       await this.userSessionService.revoke(refreshToken);
-      await this.sessions.delete(payload.sid);
     }
   }
 
@@ -391,10 +382,10 @@ export class AuthService {
     ]);
 
     const expiresAt = Date.now() + refreshTtl * 1000;
-    await this.sessions.set(sid, { userId: user.id, remember, expiresAt });
     await this.userSessionService.create({
       userSlug: user.slug,
       refreshToken,
+      remember,
       expiresAt: new Date(expiresAt),
       ...client,
     });
@@ -402,6 +393,7 @@ export class AuthService {
     return {
       user: toPublicUser(user),
       tokens: { accessToken, refreshToken },
+      expiresIn: this.accessTtl(),
       remember,
     };
   }
@@ -414,8 +406,12 @@ export class AuthService {
     };
     return this.jwt.signAsync(payload, {
       secret: this.config.get('JWT_ACCESS_SECRET', { infer: true }),
-      expiresIn: this.config.get('JWT_ACCESS_TTL', { infer: true }),
+      expiresIn: this.accessTtl(),
     });
+  }
+
+  private accessTtl(): number {
+    return this.config.get('JWT_ACCESS_TTL', { infer: true });
   }
 
   private async verifyRefreshToken(

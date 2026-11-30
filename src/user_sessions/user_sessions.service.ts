@@ -15,6 +15,7 @@ export interface SessionClient {
 export interface CreateSessionInput extends SessionClient {
   userSlug: string;
   refreshToken: string;
+  remember: boolean;
   expiresAt: Date;
 }
 
@@ -41,6 +42,7 @@ export class UserSessionsService {
     const session = this.userSessions.create({
       userSlug: input.userSlug,
       refreshToken: hashToken(input.refreshToken),
+      remember: input.remember,
       ...describeDevice(input.userAgent),
       userAgent: truncate(input.userAgent),
       ipAddress: truncate(input.ipAddress),

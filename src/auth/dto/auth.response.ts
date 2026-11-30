@@ -5,4 +5,10 @@ import { UserResponse } from '../../users/dto/user.response.js';
 export class AuthResponse {
   @ApiProperty({ type: UserResponse })
   user: UserResponse;
+
+  @ApiProperty({
+    description: 'อายุ access token (วินาที) — ใช้ตั้งเวลาต่ออายุล่วงหน้า',
+    example: 900,
+  })
+  expiresIn: number;
 }

@@ -134,7 +134,6 @@ src/
 ├─ auth/
 │  ├─ auth.controller.ts
 │  ├─ auth.service.ts
-│  ├─ refresh-session.store.ts
 │  ├─ decorators/          # @Public(), @CurrentUser()
 │  ├─ guards/              # JwtAuthGuard
 │  └─ dto/                 # request DTO + AuthResponse
@@ -149,7 +148,7 @@ test/
 
 ## ข้อจำกัดที่ยังมีอยู่
 
-- Refresh session และตัวนับ rate limit เก็บใน memory: restart แล้วทุกคนต้อง login ใหม่ และยังรันหลาย instance ไม่ได้ (แผนคือย้ายไป Redis)
+- ตัวนับ rate limit เก็บใน memory: restart แล้วเริ่มนับใหม่ และแต่ละ instance นับแยกกัน (แผนคือย้ายไป Redis) ส่วน session อยู่ในตาราง `user_sessions` จึงไม่หลุดเมื่อ restart
 - register ยังไม่สร้างร้านจาก `shopName`
 - ยังไม่มีการตรวจสิทธิ์ตาม role และการจำกัดข้อมูลตามร้าน / สาขา
 - ยังไม่มีลืมรหัสผ่าน, คำเชิญผู้ใช้, audit log, health check

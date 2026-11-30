@@ -33,6 +33,10 @@ export class UserSession {
   @Column({ name: 'location', type: 'varchar', length: 255, nullable: true })
   location: string;
 
+  // "Remember me" at login: cookies outlive the browser session.
+  @Column({ name: 'remember', type: 'boolean', default: false })
+  remember: boolean;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
